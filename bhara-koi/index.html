@@ -4552,7 +4552,7 @@
       return result;}
     function bkSig(dev, expiry, bldg){
       var hex = bkSha256(dev + "|" + expiry + "|" + bldg + "|BK-LIC-2026-AURYQEN-7F3K");
-      var alpha = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", out = "";
+      var alpha = "ABCDEFGHJKMNPQRSTUVWXYZ234567891", out = ""; /* v14 ঠিক করা: ৩২টা অক্ষর, আগে ৩১টা ছিল বলে index 31-এ undefined আসত */
       for(var i = 0; i < 10; i++) out += alpha[parseInt(hex.substr(i * 2, 2), 16) & 31];
       return out;
     }
