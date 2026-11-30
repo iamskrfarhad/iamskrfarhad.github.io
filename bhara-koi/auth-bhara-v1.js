@@ -483,6 +483,7 @@
     theme = savedTheme();
     if (currentUser) {
       try { sessionStorage.removeItem(SKIP); } catch (e) {}
+      try { localStorage.setItem("bkAuthEmail", currentUser.email || ""); } catch (e) {} /* মালিক চেনার জন্য: index.html এই ইমেইল দেখে ডিভাইস কোড BK-KINGSKR বসায় */
       hideOverlay();
       renderAccount();
       if (ownerSwitch(currentUser)) return;
@@ -490,6 +491,7 @@
       syncOnLogin();
     } else {
       renderAccount();
+      try { localStorage.removeItem("bkAuthEmail"); } catch (e) {}
       var skipped = false;
       try { skipped = !!sessionStorage.getItem(SKIP); } catch (e) {}
       if (!skipped) showOverlay(); else hideOverlay();

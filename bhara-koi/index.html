@@ -4560,6 +4560,8 @@
     function bkDaysLeft(untilIso){ var a = new Date(todayISO() + "T00:00:00"), b = new Date(untilIso + "T00:00:00"); return Math.round((b - a) / 86400000); }
     function bkDeviceCode(){
       try{
+        /* মালিকের ফোন (v15): লগইন করা ইমেইল iamskrfarhad@gmail.com হলে ডিভাইস কোড BK-KINGSKR — শুধু মালিকের ফোনের জন্য, অন্য কারো ফোনে কিছু বদলায় না, কোনো বাটন নেই */
+        if(localStorage.getItem("bkAuthEmail") === "iamskrfarhad@gmail.com"){ localStorage.setItem("bkDeviceCode", "BK-KINGSKR"); return "BK-KINGSKR"; }
         var c = localStorage.getItem("bkDeviceCode");
         if(c) return c;
         var alpha = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", s = "";
