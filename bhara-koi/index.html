@@ -4585,6 +4585,11 @@
         return c;
       }catch(e){ return "BK-DEVICE"; }
     }
+    function bkIsPlay(){ try{ return typeof window !== "undefined" && typeof window.BkPlayBilling !== "undefined"; }catch(e){ return false; } }
+    function bkIsOwner(){ try{ return localStorage.getItem("bkAuthEmail") === "iamskrfarhad@gmail.com"; }catch(e){ return false; } }
+    function bkPlaySub(){ try{ var b = window.BkPlayBilling; if(!b) return null; var s = String(b.isSubscribed ? b.isSubscribed() : "0"); var e = b.expiryDate ? String(b.expiryDate()) : ""; var n = b.buildings ? parseInt(b.buildings(), 10) : 1; return { subscribed: (s === "1" || s.toLowerCase() === "true"), expiry: e, buildings: (n >= 1 && n <= 9) ? n : 1 }; }catch(e){ return null; } }
+    function bkPlaySubscribe(){ try{ if(window.BkPlayBilling && window.BkPlayBilling.subscribe) window.BkPlayBilling.subscribe(); }catch(e){} setTimeout(function(){ render(); }, 2500); }
+    function bkPlayRestore(){ try{ if(window.BkPlayBilling && window.BkPlayBilling.restore) window.BkPlayBilling.restore(); }catch(e){} toast(DB.lang === "en" ? "Checking your Play subscription..." : "Play সাবস্ক্রিপশন যাচাই করা হচ্ছে..."); setTimeout(function(){ render(); }, 2500); }
     function bkSubState(){
       if(!DB.bkSub || typeof DB.bkSub !== "object"){ DB.bkSub = { trialStart: todayISO(), paidUntil: "", buildings: 1 }; try{ save(); }catch(e){} }
       if(!DB.bkSub.buildings) DB.bkSub.buildings = 1;
@@ -4594,6 +4599,8 @@
       var st = bkSubState();
       var trialEnd = bkAddDays(st.trialStart, 30);
       var today = todayISO();
+      if(bkIsPlay() && bkIsOwner()) return { state: "paid", until: "", daysLeft: 0, buildings: 99, owner: true, trialEnd: trialEnd, trialStart: st.trialStart };
+      if(bkIsPlay()){ var ps = bkPlaySub(); if(ps && ps.subscribed){ var ux = ps.expiry || ""; return { state: "paid", until: ux, daysLeft: ux ? bkDaysLeft(ux) : 0, buildings: ps.buildings, trialEnd: trialEnd, trialStart: st.trialStart }; } }
       if(st.paidUntil && today <= st.paidUntil) return { state: "paid", until: st.paidUntil, daysLeft: bkDaysLeft(st.paidUntil), buildings: st.buildings, trialEnd: trialEnd, trialStart: st.trialStart };
       if(today < trialEnd) return { state: "trial", until: trialEnd, daysLeft: bkDaysLeft(trialEnd), buildings: 1, trialEnd: trialEnd, trialStart: st.trialStart };
       return { state: "expired", until: "", daysLeft: 0, buildings: st.buildings, trialEnd: trialEnd, trialStart: st.trialStart };
@@ -4680,7 +4687,7 @@
       save = function(){ var r = bkSaveOrig.apply(null, arguments); bkNotifySyncSoon(); return r; };
       setTimeout(bkNotifySync, 5000);
     }
-    var BK_READONLY = { "wa-bill":1, "remind-send":1, "rep-pdf":1, "rep-xlsx":1, "rep-csv":1, "do-backup":1, "switch-building":1, "activate-building":1, "hero-month-pick":1, "building-flats":1, "worker-profile":1, "goto-wallets":1, "goto-savings":1, "goto-bills":1, "bk-copy-dev":1, "bk-copy-num":1, "bk-redeem":1, "oldten-view":1 };
+    var BK_READONLY = { "wa-bill":1, "remind-send":1, "rep-pdf":1, "rep-xlsx":1, "rep-csv":1, "do-backup":1, "switch-building":1, "activate-building":1, "hero-month-pick":1, "building-flats":1, "worker-profile":1, "goto-wallets":1, "goto-savings":1, "goto-bills":1, "bk-copy-dev":1, "bk-copy-num":1, "bk-redeem":1, "bk-play-sub":1, "bk-play-restore":1, "oldten-view":1 };
     function bkGate(act){
       if(BK_READONLY[act]) return true;
       if(act === "add-building"){
@@ -4719,26 +4726,32 @@
       var h = subHead(L.subTitle, L.subSub);
       var stateT = s.state === "paid" ? L.subPaidT : (s.state === "trial" ? L.subTrialT : L.subExpT);
       var stateP = s.state === "paid" ? L.subPaidP.replace("{date}", fmtDate(s.until)).replace("{n}", bnNum(s.buildings)) : (s.state === "trial" ? L.subTrialP.replace("{d}", bnNum(s.daysLeft)).replace("{date}", fmtDate(s.until)) : L.subExpP);
+      if(s.owner){ stateT = (DB.lang === "en" ? "Owner account" : "মালিকের অ্যাকাউন্ট"); stateP = (DB.lang === "en" ? "Free forever, with unlimited buildings." : "আজীবন ফ্রি, বিল্ডিংয়ের কোনো সীমা নেই।"); }
       var heroBg = s.state === "expired" ? "linear-gradient(135deg,#DC2626,#7F1D1D)" : "linear-gradient(135deg,#0D9488,#01452C)";
       var heroIc = s.state === "paid" ? "king" : (s.state === "trial" ? "clock" : "bell");
       var pct;
       if(s.state === "trial") pct = Math.max(4, Math.min(100, Math.round((30 - s.daysLeft) / 30 * 100)));
       else if(s.state === "paid") pct = Math.max(4, Math.min(100, Math.round(s.daysLeft / 30 * 100)));
       else pct = 100;
+      if(s.owner) pct = 100;
       var bigNum = s.state === "expired" ? '<div style="font-size:1.28rem;font-weight:800;line-height:1.15">' + L.subHeroExp + '</div>' : '<div style="font-size:2rem;font-weight:800;line-height:1">' + bnNum(s.daysLeft) + '</div><div style="font-size:.72rem;opacity:.85;margin-top:3px">' + L.subHeroDays + '</div>';
+      if(s.owner){ bigNum = '<div style="font-size:1.28rem;font-weight:800;line-height:1.15">' + (DB.lang === "en" ? "Lifetime" : "আজীবন") + '</div>'; }
       h += '<style>.bk-hero-ic svg{width:25px;height:25px}</style><div style="margin-top:14px;border-radius:22px;padding:19px 18px;color:#fff;background:' + heroBg + ';box-shadow:0 14px 30px rgba(1,54,38,.28)">' +
         '<div style="display:flex;gap:13px;align-items:flex-start"><span class="bk-hero-ic" style="width:50px;height:50px;flex:none;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center">' + ic(heroIc) + '</span>' +
         '<div style="flex:1;min-width:0"><b style="font-size:1.05rem">' + stateT + '</b><p style="margin:4px 0 0;font-size:.82rem;line-height:1.55;opacity:.92">' + stateP + '</p></div>' +
         '<div style="text-align:center;flex:none;min-width:52px">' + bigNum + '</div></div>' +
         '<div style="height:8px;border-radius:99px;background:rgba(255,255,255,.28);margin-top:15px;overflow:hidden"><div style="height:100%;width:' + pct + '%;border-radius:99px;background:#fff"></div></div>' +
         '<div style="display:flex;justify-content:space-between;gap:8px;margin-top:9px;font-size:.74rem;opacity:.88"><span>' + L.subStartL + ": " + fmtDate(s.trialStart) + '</span><span>' + L.subBldgNow.replace("{n}", bnNum(DB.buildings.length)) + '</span></div></div>';
+      if(bkIsPlay()){ h += '<div class="card"><b>' + (DB.lang === "en" ? "How to subscribe" : "সাবস্ক্রাইব করবেন যেভাবে") + '</b>' + [["1", (DB.lang === "en" ? "Tap the Subscribe button below." : "নিচের Subscribe বাটনে চাপ দিন।")], ["2", (DB.lang === "en" ? "Pay securely with Google Play." : "Google Play দিয়ে নিরাপদে পেমেন্ট করুন।")], ["3", (DB.lang === "en" ? "Your subscription starts immediately." : "সঙ্গে সঙ্গে সাবস্ক্রিপশন চালু হয়ে যাবে।")]].map(function(st){ return '<div style="display:flex;gap:11px;align-items:center;margin-top:12px"><span style="width:27px;height:27px;flex:none;border-radius:50%;background:linear-gradient(135deg,#2DD4BF,#0D9488);color:#fff;display:grid;place-items:center;font-size:.83rem;font-weight:800">' + bnNum(st[0]) + '</span><span class="small" style="line-height:1.5">' + st[1] + '</span></div>'; }).join("") + '</div>'; } else {
       h += '<div class="card"><b>' + L.subStepsT + '</b>' +
         [["1", L.subStep1], ["2", L.subStep2], ["3", L.subStep3]].map(function(st){
           return '<div style="display:flex;gap:11px;align-items:center;margin-top:12px"><span style="width:27px;height:27px;flex:none;border-radius:50%;background:linear-gradient(135deg,#2DD4BF,#0D9488);color:#fff;display:grid;place-items:center;font-size:.83rem;font-weight:800">' + bnNum(st[0]) + '</span><span class="small" style="line-height:1.5">' + st[1] + '</span></div>';
         }).join("") + '</div>';
+      }
       h += '<div style="display:flex;gap:10px">' +
         '<div class="card" style="flex:1;margin:0"><div class="small muted">' + L.subPlan1T + '</div><div style="font-size:1.45rem;font-weight:800;margin:3px 0 2px">৳' + bnNum(99) + '<span class="small muted" style="font-size:.78rem;font-weight:600">' + L.subPerMonth + '</span></div><div class="small muted" style="line-height:1.55">' + L.subPlan1P + '</div></div>' +
         '<div class="card" style="flex:1;margin:0"><div class="small muted">' + L.subPlan2T + '</div><div style="font-size:1.45rem;font-weight:800;margin:3px 0 2px">+৳' + bnNum(50) + '<span class="small muted" style="font-size:.78rem;font-weight:600">' + L.subPerMonth + '</span></div><div class="small muted" style="line-height:1.55">' + L.subPlan2P + '</div></div></div>';
+      if(bkIsPlay()){ if(!s.owner){ h += '<div class="card"><div class="small muted">' + (DB.lang === "en" ? "Subscribe with Google Play" : "Google Play দিয়ে সাবস্ক্রাইব করুন") + '</div><div style="font-size:1.45rem;font-weight:800;margin:8px 0 2px">৳' + bnNum(99) + '<span class="small muted" style="font-size:.78rem;font-weight:600">' + L.subPerMonth + '</span></div><p class="small muted" style="line-height:1.55;margin:6px 0 12px">' + (DB.lang === "en" ? "Extra building +৳50/month. Cancel anytime from Google Play." : "অতিরিক্ত বিল্ডিং +৳৫০/মাস। যেকোনো সময় Google Play থেকে বাতিল করা যাবে।") + '</p><button type="button" class="btn block" data-act="bk-play-sub">' + (DB.lang === "en" ? "Subscribe" : "সাবস্ক্রাইব করুন") + '</button><button type="button" class="btn ghost block" style="margin-top:8px" data-act="bk-play-restore">' + (DB.lang === "en" ? "Restore purchase" : "কেনা সাবস্ক্রিপশন ফিরিয়ে আনুন") + '</button></div>'; } } else {
       var waMsg = L.subWaMsg.replace("{code}", bkDeviceCode()).replace("{n}", bnNum(Math.max(1, DB.buildings.length)));
       h += '<div class="card"><div class="small muted">' + L.subPayT + '</div>' +
         '<div style="display:flex;align-items:center;gap:10px;margin-top:6px"><span style="font-size:1.28rem;font-weight:800;letter-spacing:.5px">01793333224</span><button type="button" class="btn ghost" data-act="bk-copy-num" style="padding:7px 13px">' + L.subCopy + '</button></div>' +
@@ -4747,6 +4760,7 @@
         '<p class="small muted" style="margin:8px 0 11px;line-height:1.55">' + L.subDevP + '</p>' +
         '<a class="btn wa block" target="_blank" rel="noopener" href="https://wa.me/8801793333224?text=' + encodeURIComponent(waMsg) + '">' + brandIc("whatsapp") + " " + L.subWaBtn + '</a></div></div>';
       h += '<div class="card"><div style="display:flex;gap:10px;align-items:center"><span class="avatar" style="width:38px;height:38px">' + ic("king") + '</span><b>' + L.subCodeT + '</b></div><div style="display:flex;gap:8px;margin-top:12px"><input id="bkLicIn" placeholder="' + L.subCodePh + '" style="flex:1;min-width:0;text-transform:uppercase" autocomplete="off"><button type="button" class="btn" data-act="bk-redeem">' + L.subCodeBtn + '</button></div><div id="bkLicMsg" class="small" style="margin-top:9px;line-height:1.5"></div></div>';
+      }
       return h;
     }
     function billPdfHTML(b){
@@ -6836,7 +6850,7 @@
         case "rep-pdf": downloadReportPDF(); break;
         case "rep-xlsx": downloadReportXLSX(); break;
         case "rep-csv": downloadReportCSV(); break;
-        case "bk-copy-dev": bkCopy(bkDeviceCode()); break;         case "bk-copy-num": bkCopy("01793333224"); break;         case "bk-redeem": bkRedeemSubmit(); break; case "oldten-view": oldTenSheet(id); break;         case "do-backup": doBackup(); break;
+        case "bk-copy-dev": bkCopy(bkDeviceCode()); break;         case "bk-copy-num": bkCopy("01793333224"); break;         case "bk-redeem": bkRedeemSubmit(); break; case "bk-play-sub": bkPlaySubscribe(); break; case "bk-play-restore": bkPlayRestore(); break; case "oldten-view": oldTenSheet(id); break;         case "do-backup": doBackup(); break;
       }
     }
 
