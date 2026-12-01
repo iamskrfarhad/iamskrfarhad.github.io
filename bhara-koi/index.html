@@ -4639,45 +4639,34 @@
         if(!window.BkNotify || !BkNotify.bkSched) return;
         BkNotify.bkSchedClear();
         var en = DB.lang === "en";
-        var items = [];
         var nowMs = Date.now();
-        function atHM(isoD, h){ var d = new Date(isoD + "T00:00:00"); d.setHours(h, 0, 0, 0); return d.getTime(); }
-        function pushItem(when, title, body){
-          if(items.length >= 60) return;
-          if(when < nowMs){
-            var d = new Date(when), t = new Date();
-            if(d.getFullYear() === t.getFullYear() && d.getMonth() === t.getMonth() && d.getDate() === t.getDate()) when = nowMs + 2 * 60 * 1000;
-            else return;
-          }
-          if(when > nowMs + 31 * 24 * 3600 * 1000) return;
-          items.push({ when: when, title: title, body: body });
+        var next = new Date(); next.setHours(9, 0, 0, 0);
+        if(next.getTime() <= nowMs) next.setDate(next.getDate() + 1);
+        var when = next.getTime();
+        if(when > nowMs + 31 * 24 * 3600 * 1000) return;
+        var N = notifLists();
+        var parts = [];
+        if(N.due.length > 0) parts.push(en ? (N.due.length + " rent(s) due") : (bnNum(N.due.length) + "টি ভাড়া বাকি"));
+        if(N.open.length > 0){
+          var who = (N.open[0].complaint && N.open[0].complaint.tenantName) ? N.open[0].complaint.tenantName : "";
+          parts.push((en ? (N.open.length + " complaint(s) open") : (bnNum(N.open.length) + "টি অভিযোগ খোলা")) + (who ? " (" + who + ")" : ""));
         }
-        scopedBills().forEach(function(b){
-          if(!b.promiseDate || billDue(b) <= 0) return;
-          var t = tenantById(b.tenantId);
-          pushItem(atHM(b.promiseDate, 9), en ? "Promised payment today" : "আজ দেওয়ার কথা", (t ? t.name : "") + " · " + flatLabel(flatById(b.flatId)) + " · " + (en ? "Due " : "বকেয়া ") + fmt(billDue(b)));
-        });
-        (DB.loans || []).forEach(function(ln){
-          var bal = loanBalance(ln);
-          if(!ln.dueDate || bal === 0) return;
-          pushItem(atHM(ln.dueDate, 9), en ? "Loan date today" : "ধার-দেনার তারিখ আজ", (ln.name || "") + " · " + fmt(Math.abs(bal)));
-        });
-        (DB.savings || []).forEach(function(s){
-          var dISO = bkNextSavDate(s);
-          if(!dISO) return;
-          pushItem(atHM(dISO, 9), en ? "Savings reminder" : "সঞ্চয়ের রিমাইন্ডার", s.name || "");
-        });
+        if(N.savRem.length > 0){
+          var sNames = [];
+          N.savRem.forEach(function(x){ if(x.saving && x.saving.name) sNames.push(x.saving.name); });
+          parts.push((en ? "Savings today" : "সঞ্চয় আজ") + (sNames.length ? ": " + sNames.join(", ") : ""));
+        }
+        if(N.dps.length > 0) parts.push(en ? "DPS installment due" : "DPS কিস্তি বাকি");
+        if(N.loans.length > 0) parts.push(en ? (N.loans.length + " loan(s) due") : (bnNum(N.loans.length) + "টি ধার-দেনা"));
+        if(N.promise.length > 0) parts.push(en ? "Promised payment today" : "আজ দেওয়ার কথা");
         try{
           var st = bkSubStatus();
           if((st.state === "trial" || st.state === "paid") && st.until && st.daysLeft <= 3){
-            var u = new Date(st.until + "T00:00:00"); u.setDate(u.getDate() - 1);
-            var mm = u.getMonth() + 1, dd2 = u.getDate();
-            var uISO = u.getFullYear() + "-" + (mm < 10 ? "0" : "") + mm + "-" + (dd2 < 10 ? "0" : "") + dd2;
-            pushItem(atHM(uISO, 10), en ? "Subscription ending soon" : "সাবস্ক্রিপশনের মেয়াদ শেষের পথে", (en ? "Ends " : "শেষ তারিখ: ") + fmtDate(st.until));
+            parts.push((en ? "Subscription ends " : "সাবস্ক্রিপশন শেষ ") + fmtDate(st.until));
           }
         }catch(e2){}
-        items.sort(function(a, b){ return a.when - b.when; });
-        items.forEach(function(it, i){ BkNotify.bkSched(1000 + i, it.when, it.title, it.body); });
+        if(parts.length === 0) return;
+        BkNotify.bkSched(1000, when, en ? "Today's reminder" : "আজকের রিমাইন্ডার", parts.join(" · "));
       }catch(e){}
     }
     var bkNvTimer = null;
